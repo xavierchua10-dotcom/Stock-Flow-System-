@@ -3,122 +3,37 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SFS Scan Test</title>
-<style>
-  *{box-sizing:border-box}
-  body{margin:0;padding:16px;font-family:system-ui,sans-serif;background:#f3f5f7;color:#111827;max-width:480px;margin-inline:auto}
-  h1{font-size:22px;margin:0 0 12px}
-  video{width:100%;aspect-ratio:4/3;object-fit:cover;background:#111827;border-radius:12px;display:block}
-  button{width:100%;min-height:56px;margin-top:12px;border:0;border-radius:12px;background:#1d4ed8;color:#fff;font:700 18px system-ui,sans-serif}
-  #result{margin-top:12px;padding:16px;border-radius:12px;background:#fff;border:2px solid #d1d5db}
-  #result.hit{background:#dcfce7;border-color:#166534}
-  #code{font-size:24px;font-weight:700;word-break:break-all}
-  #info{font-size:15px;color:#374151;margin-top:4px}
-  ol{list-style:none;padding:0;margin:12px 0 0}
-  li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #d1d5db;font-size:15px;word-break:break-all}
-  li span:last-child{white-space:nowrap}
-</style>
+<title>Home · SFS</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.json">
 </head>
 <body>
-<h1>Stock Flow System: Scan Test</h1>
-<video id="video" playsinline muted></video>
-<button id="start">Start camera</button>
-<div id="result" role="status">
-  <div id="code">No scan yet</div>
-  <div id="info">Point the camera at a barcode.</div>
-</div>
-<ol id="history"></ol>
+<a class="back noprint" href="index.html">&larr; Home</a>
+<main id="app"></main>
+<script src="data.js"></script>
 
 <script>
-const $ = id => document.getElementById(id);
-const FORMATS = ['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf','qr_code'];
-let detector, audio, running = false;
-let lastCode = '', lastSeen = 0, since = 0, times = [];
-
-function say(title, text) {
-  $('code').textContent = title;
-  $('info').textContent = text;
-}
-
-function beep() {
-  const osc = audio.createOscillator();
-  osc.frequency.value = 1200;
-  osc.connect(audio.destination);
-  osc.start();
-  osc.stop(audio.currentTime + 0.1);
-  if (navigator.vibrate) navigator.vibrate(60);
-}
-
-function found(code) {
-  const now = performance.now();
-  // Same barcode still in front of the camera: don't count it twice
-  const same = code === lastCode && now - lastSeen < 1500;
-  lastCode = code;
-  lastSeen = now;
-  if (same) return;
-
-  const secs = (now - since) / 1000;
-  since = now;
-  times.push(secs);
-  const avg = times.reduce((a, b) => a + b, 0) / times.length;
-
-  beep();
-  say(code, `Took ${secs.toFixed(1)} s · average ${avg.toFixed(1)} s · ${times.length} scans`);
-  $('result').classList.add('hit');
-  setTimeout(() => $('result').classList.remove('hit'), 600);
-
-  const li = document.createElement('li');
-  const a = document.createElement('span');
-  const b = document.createElement('span');
-  a.textContent = code;
-  b.textContent = secs.toFixed(1) + ' s';
-  li.append(a, b);
-  $('history').prepend(li);
-}
-
-async function loop() {
-  if (!running) return;
-  try {
-    const codes = await detector.detect($('video'));
-    if (codes.length) found(codes[0].rawValue);
-  } catch (e) { /* frame not ready */ }
-  setTimeout(loop, 100);
-}
-
-function stop() {
-  running = false;
-  const stream = $('video').srcObject;
-  if (stream) stream.getTracks().forEach(t => t.stop());
-  $('video').srcObject = null;
-  $('start').textContent = 'Start camera';
-}
-
-async function start() {
-  if (!('BarcodeDetector' in window)) {
-    say('Cannot scan here', 'This browser has no barcode scanner. Open this page in Chrome on Android.');
-    return;
-  }
-  try {
-    audio = audio || new AudioContext();
-    const supported = await BarcodeDetector.getSupportedFormats();
-    detector = new BarcodeDetector({ formats: FORMATS.filter(f => supported.includes(f)) });
-    $('video').srcObject = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'environment', width: { ideal: 1280 } }
-    });
-    await $('video').play();
-  } catch (e) {
-    stop();
-    say('Camera did not start', 'Allow the camera for this page, then try again. (' + e.name + ')');
-    return;
-  }
-  running = true;
-  since = performance.now();
-  $('start').textContent = 'Stop camera';
-  loop();
-}
-
-$('start').addEventListener('click', () => running ? stop() : start());
-document.addEventListener('visibilitychange', () => { if (document.hidden && running) stop(); });
+const count = s => db.orders.filter(o => o.status === s).length;
+const link = (href, title, note) => `<a class="card" href="${href}"><b>${title}</b><small>${note}</small></a>`;
+document.querySelector('.back').remove();
+$('app').innerHTML = `<h1>Stock Flow System</h1>
+<label for="name">Your name (saved in history)</label><input id="name" maxlength="30">
+<h2>Outbound</h2>
+${link('sales.html', 'Sales', 'Create or change customer orders')}
+${link('picker.html', 'Picker', count('new') + ' order(s) to pick')}
+${link('checker.html', 'Checker', count('picked') + ' order(s) to check')}
+${link('invoice.html', 'Invoices', count('loaded') + ' invoice(s)')}
+<h2>Inbound</h2>
+${link('purchasing.html', 'Purchasing', 'Order from supplier')}
+${link('receiving.html', 'Receiving', db.purchases.filter(p => !p.received).length + ' container(s) on the way')}
+<h2>Records</h2>
+${link('stock.html', 'Stock', 'Batches, expiry and rack')}
+${link('history.html', 'History', 'Who did what, and when')}
+${link('labels.html', 'Test labels', 'QR codes to scan')}
+<button class="btn plain" id="reset">Reset demo data</button>`;
+$('name').value = userName() === 'Staff' ? '' : userName();
+$('name').oninput = e => { try { localStorage.setItem('sfs-name', e.target.value.trim()); } catch (x) {} };
+$('reset').onclick = () => { if (confirm('Delete all changes on this device and start again?')) resetData(); };
 </script>
 </body>
 </html>

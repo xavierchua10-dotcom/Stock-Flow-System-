@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Receiving · SFS</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.json">
+</head>
+<body>
+<a class="back noprint" href="index.html">&larr; Home</a>
+<main id="app"></main>
+<script src="data.js"></script>
+
+<script>
+function list() {
+  const open = db.purchases.filter(p => p.received == null);
+  $('app').innerHTML = '<h1>Containers on the way</h1>' + (open.map(p => `<button class="card" data-no="${p.no}"><b>${esc(p.container)} · ${p.no}</b><small>${esc(product(p.product).name)} × ${p.qty}</small></button>`).join('') || '<div class="card">Nothing to receive. Make an order in Purchasing.</div>');
+  document.querySelectorAll('[data-no]').forEach(b => b.onclick = () => openOne(b.dataset.no));
+}
+function openOne(no) {
+  const p = db.purchases.find(x => x.no === no);
+  $('app').innerHTML = `<h1>${esc(p.container)}</h1><p>${esc(product(p.product).name)} · ordered ${p.qty}</p>
+  <label for="got">Quantity counted</label><input id="got" type="number" inputmode="numeric" min="0" step="1">
+  <label for="code">Batch code</label><input id="code" maxlength="20" autocomplete="off">
+  <label for="expiry">Expiry date</label><input id="expiry" type="date">
+  <label for="place">Rack</label><input id="place" maxlength="10">
+  <button class="btn green" id="save">Add to stock</button><button class="btn plain" id="back">Back</button>`;
+  $('back').onclick = list;
+  $('save').onclick = () => {
+    refresh();
+    const fresh = db.purchases.find(x => x.no === no);
+    if (fresh.received != null) { alert('Already received.'); return list(); }
+    const got = Number($('got').value), code = $('code').value.trim().toUpperCase(), expiry = $('expiry').value, place = $('place').value.trim().toUpperCase();
+    if ($('got').value === '' || !Number.isInteger(got) || got < 0) return alert('Enter the counted quantity.');
+    if (got > 0) {
+      if (!code || !expiry || !place) return alert('Fill in batch code, expiry date and rack.');
+      if (expiry < today()) return alert('These goods are already expired.');
+      const old = batch(code);
+      if (old && (old.product !== p.product || old.expiry !== expiry)) return alert('That batch code is used for other goods.');
+      if (old) old.qty += got;
+      else db.batches.push({code, product: p.product, expiry, qty: got, place});
+    }
+    fresh.received = got;
+    log(no, `Received ${got} of ${p.qty}` + (got !== p.qty ? ' (count does not match)' : ''));
+    save(); list();
+  };
+}
+list();
+</script>
+</body>
+</html>

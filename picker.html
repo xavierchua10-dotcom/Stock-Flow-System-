@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Picker · SFS</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.json">
+</head>
+<body>
+<a class="back noprint" href="index.html">&larr; Home</a>
+<main id="app"></main>
+<script src="data.js"></script>
+
+<script>
+function list() {
+  const orders = db.orders.filter(o => o.status === 'new');
+  $('app').innerHTML = '<h1>Orders to pick</h1>' + (orders.map(o => `<button class="card" data-no="${o.no}"><b>${o.no} · ${esc(o.customer)}</b><small>${o.lines.length} item(s)</small></button>`).join('') || '<div class="card">Nothing to pick.</div>');
+  document.querySelectorAll('[data-no]').forEach(b => b.onclick = () => open(b.dataset.no));
+}
+function open(no) {
+  const o = order(no), picks = allocate(o);
+  picks.forEach(p => p.want = p.qty);
+  const draw = () => {
+    $('app').innerHTML = `<h1>${o.no}</h1><p>${esc(o.customer)} · earliest expiry first</p>` +
+      picks.map((p, i) => `<div class="card ${p.qty < p.want ? 'warn' : ''}"><b>Rack ${batch(p.batch).place} · ${esc(product(p.product).name)}</b>
+        <small>Batch ${esc(p.batch)} · expiry ${nice(batch(p.batch).expiry)}</small>
+        <div class="row"><button class="step" data-i="${i}" data-d="-1" aria-label="One less">−</button>
+        <b>${p.qty} of ${p.want}</b><button class="step" data-i="${i}" data-d="1" aria-label="One more">+</button></div></div>`).join('') +
+      '<button class="btn green" id="done">Done picking</button><button class="btn plain" id="back">Back to list</button>';
+    document.querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
+      const p = picks[b.dataset.i];
+      p.qty = Math.min(p.want, Math.max(0, p.qty + Number(b.dataset.d)));
+      draw();
+    });
+    $('back').onclick = list;
+    $('done').onclick = () => {
+      refresh();
+      const fresh = order(no);
+      if (fresh.status !== 'new' || JSON.stringify(fresh.lines) !== JSON.stringify(o.lines)) { alert('This order has changed. Open it again.'); return list(); }
+      Object.assign(fresh, {status: 'picked', picker: userName(), picks: picks.map(({product, batch, qty}) => ({product, batch, qty}))});
+      log(no, 'Picked');
+      save(); list();
+    };
+  };
+  draw();
+}
+list();
+</script>
+</body>
+</html>

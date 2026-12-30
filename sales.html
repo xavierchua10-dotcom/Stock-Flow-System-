@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sales · SFS</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.json">
+</head>
+<body>
+<a class="back noprint" href="index.html">&larr; Home</a>
+<main id="app"></main>
+<script src="data.js"></script>
+
+<script>
+let editing = null;
+function draw() {
+  const o = editing && order(editing);
+  $('app').innerHTML = `<h1>${o ? 'Change ' + o.no : 'New order'}</h1>
+  <label for="salesman">Salesman</label><input id="salesman" maxlength="30">
+  <label for="customer">Customer</label><select id="customer">${options(db.customers.map(c => [c, c]))}</select>
+  ${db.products.map(p => `<label for="q-${p.id}">${esc(p.name)} (${available(p.id, editing)} available)</label>
+    <input id="q-${p.id}" type="number" inputmode="numeric" min="0" step="1">`).join('')}
+  <button class="btn" id="save">${o ? 'Save changes' : 'Send to warehouse'}</button>
+  <h2>Orders not picked yet</h2>
+  ${db.orders.filter(x => x.status === 'new').map(x => `<button class="card" data-no="${x.no}"><b>${x.no} · ${esc(x.customer)}</b><small>Tap to change</small></button>`).join('') || '<div class="card">None</div>'}`;
+  $('salesman').value = o ? o.salesman : userName() === 'Staff' ? '' : userName();
+  if (o) { $('customer').value = o.customer; o.lines.forEach(l => $('q-' + l.product).value = l.qty); }
+  $('save').onclick = submit;
+  document.querySelectorAll('[data-no]').forEach(b => b.onclick = () => { editing = b.dataset.no; draw(); scrollTo(0, 0); });
+}
+function submit() {
+  refresh();
+  const lines = db.products.map(p => ({product: p.id, qty: Number($('q-' + p.id).value || 0)})).filter(l => l.qty !== 0);
+  const salesman = $('salesman').value.trim(), customer = $('customer').value;
+  if (!salesman) return alert('Enter the salesman name.');
+  if (!lines.length) return alert('Enter at least one quantity.');
+  for (const l of lines) {
+    if (!Number.isInteger(l.qty) || l.qty < 0) return alert('Quantity must be a whole number.');
+    if (l.qty > available(l.product, editing)) return alert('Not enough stock for ' + product(l.product).name);
+  }
+  if (editing) {
+    const o = order(editing);
+    if (!o || o.status !== 'new') { alert('This order is already being handled.'); editing = null; return draw(); }
+    const changes = db.products.map(p => {
+      const a = o.lines.find(l => l.product === p.id)?.qty || 0, b = lines.find(l => l.product === p.id)?.qty || 0;
+      return a === b ? null : `${p.name}: ${a} to ${b}`;
+    }).filter(Boolean);
+    if (o.customer !== customer) changes.push(`customer: ${o.customer} to ${customer}`);
+    Object.assign(o, {customer, salesman, lines});
+    if (changes.length) log(o.no, 'Order changed. ' + changes.join(', '));
+    alert('Saved.');
+  } else {
+    const no = 'SO-' + db.nextOrder++;
+    db.orders.push({no, customer, salesman, status: 'new', lines});
+    log(no, `Order for ${customer} by salesman ${salesman}`);
+    alert(no + ' sent to warehouse.');
+  }
+  save(); editing = null; draw();
+}
+draw();
+</script>
+</body>
+</html>

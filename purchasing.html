@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Purchasing · SFS</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.json">
+</head>
+<body>
+<a class="back noprint" href="index.html">&larr; Home</a>
+<main id="app"></main>
+<script src="data.js"></script>
+
+<script>
+function draw() {
+  $('app').innerHTML = `<h1>Order from supplier</h1>
+  <label for="supplier">Supplier</label><select id="supplier">${options(db.suppliers.map(s => [s, s]))}</select>
+  <label for="product">Product</label><select id="product">${options(db.products.map(p => [p.id, p.name]))}</select>
+  <label for="qty">Quantity</label><input id="qty" type="number" inputmode="numeric" min="1" step="1">
+  <label for="box">Container number</label><input id="box" maxlength="20">
+  <button class="btn" id="save">Order</button>
+  <h2>Purchases</h2>
+  ${db.purchases.slice().reverse().map(p => `<div class="card ${p.received !== undefined && p.received !== null ? 'ok' : ''}"><b>${p.no} · ${esc(product(p.product).name)} × ${p.qty}</b><small>${esc(p.supplier)} · ${esc(p.container)} · ${p.received == null ? 'On the way' : 'Received ' + p.received}</small></div>`).join('') || '<div class="card">None yet</div>'}`;
+  $('save').onclick = () => {
+    refresh();
+    const qty = Number($('qty').value), container = $('box').value.trim().toUpperCase();
+    if (!Number.isInteger(qty) || qty < 1) return alert('Enter a whole quantity.');
+    if (!container) return alert('Enter the container number.');
+    const no = 'PO-' + db.nextPurchase++;
+    db.purchases.push({no, supplier: $('supplier').value, product: $('product').value, qty, container, received: null});
+    log(no, `Ordered ${qty} × ${product($('product').value).name}, container ${container}`);
+    save(); draw();
+  };
+}
+draw();
+</script>
+</body>
+</html>

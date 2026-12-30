@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checker · SFS</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.json">
+</head>
+<body>
+<a class="back noprint" href="index.html">&larr; Home</a>
+<main id="app"></main>
+<script src="data.js"></script>
+<script src="scan.js"></script>
+<script>
+const REASONS = ['Not enough stock', 'Picker missed it', 'Damaged goods'];
+function list() {
+  const orders = db.orders.filter(o => o.status === 'picked');
+  $('app').innerHTML = '<h1>Orders to check</h1>' + (orders.map(o => `<button class="card" data-no="${o.no}"><b>${o.no} · ${esc(o.customer)}</b><small>Picked by ${esc(o.picker)}</small></button>`).join('') || '<div class="card">Nothing to check.</div>');
+  document.querySelectorAll('[data-no]').forEach(b => b.onclick = () => open(b.dataset.no));
+}
+function open(no) {
+  const o = order(no);
+  const rows = o.picks.map(p => ({...p, scanned: false, count: p.qty}));
+  const reasons = {}, mistakes = [];
+  $('app').innerHTML = `<h1>${o.no}</h1><p>${esc(o.customer)} · picked by ${esc(o.picker)}</p>
+    <div id="msg" role="alert"></div><video id="cam" playsinline muted></video>
+    <button class="btn" id="camBtn">Start scanning</button>
+    <form id="typed" class="row"><input id="code" placeholder="Or type batch code" autocomplete="off" aria-label="Batch code"><button class="btn" style="width:90px;margin:0">Add</button></form>
+    <div id="rows" style="margin-top:12px"></div>
+    <button class="btn green" id="confirm">Confirm and load</button><button class="btn plain" id="back">Back to list</button>`;
+  const msg = (cls, text) => $('msg').innerHTML = `<div class="card ${cls}"><b>${esc(text)}</b></div>`;
+  const shortOf = id => o.lines.find(l => l.product === id).qty - rows.filter(r => r.product === id).reduce((n, r) => n + r.count, 0);
+  const ready = () => rows.every(r => r.scanned || r.count === 0) && o.lines.every(l => shortOf(l.product) <= 0 || reasons[l.product]);
+
+  function scanned(text) {
+    const code = text.trim().toUpperCase();
+    const row = rows.find(r => r.batch === code), b = batch(code);
+    if (row) { row.scanned = true; beep(true); msg('ok', `OK: ${product(row.product).name}, count ${row.count}`); return draw(); }
+    let problem = 'Unknown code: ' + code;
+    if (b) {
+      const want = rows.find(r => r.product === b.product);
+      problem = want ? `WRONG BATCH: ${product(b.product).name} expires ${nice(b.expiry)}. Take batch ${want.batch}.`
+                     : `NOT IN THIS ORDER: ${product(b.product).name}`;
+    }
+    beep(false); msg('bad', problem);
+    if (!mistakes.includes(problem)) mistakes.push(problem);
+  }
+  function draw() {
+    $('rows').innerHTML = rows.map((r, i) => `<div class="card ${r.scanned ? 'ok' : ''}">
+      <div class="row"><b>${esc(product(r.product).name)}</b><b>${r.scanned ? 'OK' : 'Waiting'}</b></div>
+      <small>Batch ${esc(r.batch)} · expiry ${nice(batch(r.batch).expiry)}</small>
+      <div class="row"><button class="step" data-i="${i}" data-d="-1" aria-label="One less">−</button><b>Count ${r.count}</b><button class="step" data-i="${i}" data-d="1" aria-label="One more">+</button></div></div>`).join('') +
+      o.lines.filter(l => shortOf(l.product) > 0).map(l => `<label for="r-${l.product}">${esc(product(l.product).name)} is short by ${shortOf(l.product)}. Why?</label>
+        <select id="r-${l.product}" data-reason="${l.product}"><option value="">Choose a reason</option>${options(REASONS.map(x => [x, x]))}</select>`).join('');
+    document.querySelectorAll('[data-i]').forEach(btn => btn.onclick = () => {
+      const r = rows[btn.dataset.i];
+      r.count = Math.min(r.qty, Math.max(0, r.count + Number(btn.dataset.d)));
+      draw();
+    });
+    document.querySelectorAll('[data-reason]').forEach(s => {
+      s.value = reasons[s.dataset.reason] || '';
+      s.onchange = () => { reasons[s.dataset.reason] = s.value; $('confirm').disabled = !ready(); };
+    });
+    $('confirm').disabled = !ready();
+  }
+  const cam = $('cam');
+  $('camBtn').onclick = () => {
+    if (camOn) { stopCamera(cam); $('camBtn').textContent = 'Start scanning'; return; }
+    $('camBtn').textContent = 'Stop scanning';
+    startCamera(cam, scanned, err => { msg('warn', err); $('camBtn').textContent = 'Start scanning'; });
+  };
+  $('typed').onsubmit = e => { e.preventDefault(); if ($('code').value.trim()) scanned($('code').value); $('code').value = ''; };
+  $('back').onclick = () => { stopCamera(cam); list(); };
+  $('confirm').onclick = () => {
+    refresh();
+    const fresh = order(no);
+    if (fresh.status !== 'picked') { alert('This order was already handled.'); stopCamera(cam); return list(); }
+    if (rows.some(r => r.count > batch(r.batch).qty)) return alert('Stock is lower than the count. Check the Stock page.');
+    stopCamera(cam);
+    rows.forEach(r => batch(r.batch).qty -= r.count);
+    fresh.checked = rows.filter(r => r.count > 0).map(r => ({product: r.product, batch: r.batch, qty: r.count, price: product(r.product).price}));
+    Object.assign(fresh, {status: 'loaded', checker: userName(), loadedOn: today()});
+    mistakes.forEach(m => log(no, 'Caught at check. ' + m));
+    o.lines.filter(l => shortOf(l.product) > 0).forEach(l => log(no, `${product(l.product).name} short by ${shortOf(l.product)}: ${reasons[l.product]}`));
+    log(no, 'Checked and loaded (picked by ' + fresh.picker + ')');
+    save();
+    location.href = 'invoice.html#' + no;
+  };
+  draw();
+}
+list();
+</script>
+</body>
+</html>
