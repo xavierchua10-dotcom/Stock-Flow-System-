@@ -8,12 +8,13 @@
 <link rel="manifest" href="manifest.json">
 </head>
 <body>
-<a class="back noprint" href="index.html">&larr; Home</a>
+<header id="top"></header>
 <main id="app"></main>
 <script src="data.js"></script>
 <script src="qrcode.js"></script>
 <script>
-$('app').innerHTML = '<h1>Test labels</h1><p class="noprint">Open this on a PC or print it, then scan from the Checker page.</p>' + db.batches.map(b => {
+header('Test labels', 'Scan these from the Checker page');
+$('app').innerHTML = '<p class="noprint">Open this on a PC or print it, then scan from the Checker page.</p>' + db.batches.map(b => {
   let img = '<p>QR did not load. Type the code instead.</p>';
   if (window.qrcode) { const q = qrcode(0, 'M'); q.addData(b.code); q.make(); img = q.createImgTag(5, 16); }
   return `<div class="card" style="text-align:center;break-inside:avoid">${img}<br><b>${esc(b.code)}</b><small>${esc(product(b.product).name)} · expiry ${nice(b.expiry)}</small></div>`;

@@ -39,6 +39,22 @@ const product = id => db.products.find(p => p.id === id);
 const batch = code => db.batches.find(b => b.code === code);
 const order = no => db.orders.find(o => o.no === no);
 const rm = n => 'RM ' + n.toFixed(2);
+function header(title, note) {
+  $('top').innerHTML = (location.pathname.endsWith('index.html') || location.pathname.endsWith('/') ? '' : '<a href="index.html" aria-label="Back to home">&larr;</a>') +
+    `<div><h1>${esc(title)}</h1>${note ? '<p>' + esc(note) + '</p>' : ''}</div>`;
+}
+function stepper(id, value, max) {
+  return `<div class="stepper"><button type="button" class="step" data-step="${id}" data-d="-1" aria-label="One less">−</button>
+    <input id="${id}" type="number" inputmode="numeric" min="0" ${max === undefined ? '' : 'max="' + max + '"'} step="1" value="${value}" aria-label="Quantity">
+    <button type="button" class="step" data-step="${id}" data-d="1" aria-label="One more">+</button></div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-step]');
+  if (!b) return;
+  const input = $(b.dataset.step), max = input.max === '' ? Infinity : Number(input.max);
+  input.value = Math.min(max, Math.max(0, Number(input.value || 0) + Number(b.dataset.d)));
+  input.dispatchEvent(new Event('input'));
+});
 const options = list => list.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('');
 
 function userName() { try { return localStorage.getItem('sfs-name') || 'Staff'; } catch (e) { return 'Staff'; } }

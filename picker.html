@@ -8,29 +8,34 @@
 <link rel="manifest" href="manifest.json">
 </head>
 <body>
-<a class="back noprint" href="index.html">&larr; Home</a>
+<header id="top"></header>
 <main id="app"></main>
 <script src="data.js"></script>
 
 <script>
 function list() {
   const orders = db.orders.filter(o => o.status === 'new');
-  $('app').innerHTML = '<h1>Orders to pick</h1>' + (orders.map(o => `<button class="card" data-no="${o.no}"><b>${o.no} · ${esc(o.customer)}</b><small>${o.lines.length} item(s)</small></button>`).join('') || '<div class="card">Nothing to pick.</div>');
+  header('Picker', 'Orders to pick');
+  $('app').innerHTML = (orders.map(o => `<button class="card" data-no="${o.no}"><b>${o.no} · ${esc(o.customer)}</b><small>${o.lines.length} item(s)</small></button>`).join('') || '<div class="card">Nothing to pick.</div>');
   document.querySelectorAll('[data-no]').forEach(b => b.onclick = () => open(b.dataset.no));
 }
 function open(no) {
   const o = order(no), picks = allocate(o);
-  picks.forEach(p => p.want = p.qty);
+  picks.forEach(p => { p.want = p.qty; p.taken = false; });
+  header('Pick ' + no, o.customer + ' · earliest expiry first');
   const draw = () => {
-    $('app').innerHTML = `<h1>${o.no}</h1><p>${esc(o.customer)} · earliest expiry first</p>` +
-      picks.map((p, i) => `<div class="card ${p.qty < p.want ? 'warn' : ''}"><b>Rack ${batch(p.batch).place} · ${esc(product(p.product).name)}</b>
-        <small>Batch ${esc(p.batch)} · expiry ${nice(batch(p.batch).expiry)}</small>
-        <div class="row"><button class="step" data-i="${i}" data-d="-1" aria-label="One less">−</button>
-        <b>${p.qty} of ${p.want}</b><button class="step" data-i="${i}" data-d="1" aria-label="One more">+</button></div></div>`).join('') +
-      '<button class="btn green" id="done">Done picking</button><button class="btn plain" id="back">Back to list</button>';
+    $('app').innerHTML = picks.map((p, i) => `<div class="card ${p.taken ? 'ok' : p.qty < p.want ? 'warn' : ''}">
+      <button class="pick" data-take="${i}" aria-pressed="${p.taken}"><span class="rack">${esc(batch(p.batch).place)}</span>
+        <span><b>${esc(product(p.product).name)}</b><small>${esc(p.batch)} · ${nice(batch(p.batch).expiry)}</small></span>
+        <span class="big">×${p.qty}<small>${p.taken ? 'Taken' : 'Tap'}</small></span></button>
+      <div class="row" style="margin-top:8px"><small>${p.qty < p.want ? 'Short: need ' + p.want : 'Not enough on rack?'}</small>
+        <div class="stepper"><button class="step" data-i="${i}" data-d="-1" aria-label="One less">−</button><button class="step" data-i="${i}" data-d="1" aria-label="One more">+</button></div></div></div>`).join('') +
+      `<p>Tap each item after you take it.</p><button class="btn green" id="done" ${picks.every(p => p.taken || p.qty === 0) ? '' : 'disabled'}>Done picking</button><button class="btn plain" id="back">Back to list</button>`;
+    document.querySelectorAll('[data-take]').forEach(b => b.onclick = () => { const p = picks[b.dataset.take]; p.taken = !p.taken; draw(); });
     document.querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
       const p = picks[b.dataset.i];
       p.qty = Math.min(p.want, Math.max(0, p.qty + Number(b.dataset.d)));
+      p.taken = false;
       draw();
     });
     $('back').onclick = list;

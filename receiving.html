@@ -8,24 +8,28 @@
 <link rel="manifest" href="manifest.json">
 </head>
 <body>
-<a class="back noprint" href="index.html">&larr; Home</a>
+<header id="top"></header>
 <main id="app"></main>
 <script src="data.js"></script>
 
 <script>
 function list() {
   const open = db.purchases.filter(p => p.received == null);
-  $('app').innerHTML = '<h1>Containers on the way</h1>' + (open.map(p => `<button class="card" data-no="${p.no}"><b>${esc(p.container)} · ${p.no}</b><small>${esc(product(p.product).name)} × ${p.qty}</small></button>`).join('') || '<div class="card">Nothing to receive. Make an order in Purchasing.</div>');
+  header('Receiving', 'Containers on the way');
+  $('app').innerHTML = (open.map(p => `<button class="card" data-no="${p.no}"><b>${esc(p.container)} · ${p.no}</b><small>${esc(product(p.product).name)} × ${p.qty}</small></button>`).join('') || '<div class="card">Nothing to receive. Make an order in Purchasing.</div>');
   document.querySelectorAll('[data-no]').forEach(b => b.onclick = () => openOne(b.dataset.no));
 }
 function openOne(no) {
   const p = db.purchases.find(x => x.no === no);
-  $('app').innerHTML = `<h1>${esc(p.container)}</h1><p>${esc(product(p.product).name)} · ordered ${p.qty}</p>
-  <label for="got">Quantity counted</label><input id="got" type="number" inputmode="numeric" min="0" step="1">
+  header('Receiving', 'Count the container');
+  $('app').innerHTML = `<div class="card"><b style="font-size:20px">${esc(p.container)}</b><small>${esc(product(p.product).name)} · ordered ${p.qty}</small></div>
+  <div class="card row"><b>Counted</b>${stepper('got', p.qty)}</div>
+  <small id="note" role="status">Count matches the order.</small>
   <label for="code">Batch code</label><input id="code" maxlength="20" autocomplete="off">
   <label for="expiry">Expiry date</label><input id="expiry" type="date">
   <label for="place">Rack</label><input id="place" maxlength="10">
   <button class="btn green" id="save">Add to stock</button><button class="btn plain" id="back">Back</button>`;
+  $('got').oninput = () => $('note').textContent = Number($('got').value) === p.qty ? 'Count matches the order.' : 'Count does not match. It will be saved in history.';
   $('back').onclick = list;
   $('save').onclick = () => {
     refresh();

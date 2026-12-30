@@ -1,5 +1,5 @@
 // Network first, saved copy when the internet is weak or gone
-const CACHE = 'sfs-v1';
+const CACHE = 'sfs-v2';
 const FILES = ['./','index.html','sales.html','picker.html','checker.html','invoice.html','purchasing.html','receiving.html','stock.html','history.html','labels.html','style.css','data.js','scan.js','qrcode.js','scan-test.html','manifest.json'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));

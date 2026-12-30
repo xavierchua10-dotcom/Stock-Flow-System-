@@ -8,13 +8,14 @@
 <link rel="manifest" href="manifest.json">
 </head>
 <body>
-<a class="back noprint" href="index.html">&larr; Home</a>
+<header id="top"></header>
 <main id="app"></main>
 <script src="data.js"></script>
 
 <script>
 function draw() {
-  $('app').innerHTML = `<h1>Order from supplier</h1>
+  header('Purchasing', 'Order from supplier');
+  $('app').innerHTML = `
   <label for="supplier">Supplier</label><select id="supplier">${options(db.suppliers.map(s => [s, s]))}</select>
   <label for="product">Product</label><select id="product">${options(db.products.map(p => [p.id, p.name]))}</select>
   <label for="qty">Quantity</label><input id="qty" type="number" inputmode="numeric" min="1" step="1">

@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.json">
 </head>
 <body>
-<a class="back noprint" href="index.html">&larr; Home</a>
+<header id="top"></header>
 <main id="app"></main>
 <script src="data.js"></script>
 
@@ -16,11 +16,11 @@
 let editing = null;
 function draw() {
   const o = editing && order(editing);
-  $('app').innerHTML = `<h1>${o ? 'Change ' + o.no : 'New order'}</h1>
+  header(o ? 'Change ' + o.no : 'New order', 'Sales');
+  $('app').innerHTML = `
   <label for="salesman">Salesman</label><input id="salesman" maxlength="30">
   <label for="customer">Customer</label><select id="customer">${options(db.customers.map(c => [c, c]))}</select>
-  ${db.products.map(p => `<label for="q-${p.id}">${esc(p.name)} (${available(p.id, editing)} available)</label>
-    <input id="q-${p.id}" type="number" inputmode="numeric" min="0" step="1">`).join('')}
+  <div style="margin-top:12px">${db.products.map(p => `<div class="card row"><div><b>${esc(p.name)}</b><small>${available(p.id, editing)} available</small></div>${stepper('q-' + p.id, 0, Math.max(0, available(p.id, editing)))}</div>`).join('')}</div>
   <button class="btn" id="save">${o ? 'Save changes' : 'Send to warehouse'}</button>
   <h2>Orders not picked yet</h2>
   ${db.orders.filter(x => x.status === 'new').map(x => `<button class="card" data-no="${x.no}"><b>${x.no} · ${esc(x.customer)}</b><small>Tap to change</small></button>`).join('') || '<div class="card">None</div>'}`;

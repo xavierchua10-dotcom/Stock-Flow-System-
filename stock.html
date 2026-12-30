@@ -8,16 +8,22 @@
 <link rel="manifest" href="manifest.json">
 </head>
 <body>
-<a class="back noprint" href="index.html">&larr; Home</a>
+<header id="top"></header>
 <main id="app"></main>
 <script src="data.js"></script>
 
 <script>
 const soon = new Date(Date.now() + 90 * 864e5).toLocaleDateString('en-CA');
-$('app').innerHTML = '<h1>Stock</h1>' + db.products.map(p => {
+header('Stock', 'Total on rack');
+const totals = db.products.map(p => db.batches.filter(b => b.product === p.id).reduce((n, b) => n + b.qty, 0));
+const most = Math.max(1, ...totals);
+$('app').innerHTML = db.products.map((p, i) => {
   const rows = db.batches.filter(b => b.product === p.id && b.qty > 0).sort((a, b) => a.expiry.localeCompare(b.expiry));
-  return `<h2>${esc(p.name)} · ${available(p.id)} free to sell</h2><table><tr><th>Batch</th><th>Rack</th><th>Expiry</th><th class="num">Qty</th></tr>
-  ${rows.map(b => `<tr class="${b.expiry < today() ? 'bad' : b.expiry < soon ? 'warn' : ''}"><td>${esc(b.code)}</td><td>${esc(b.place)}</td><td>${nice(b.expiry)}${b.expiry < today() ? ' (expired)' : b.expiry < soon ? ' (soon)' : ''}</td><td class="num">${b.qty}</td></tr>`).join('')}</table>`;
+  return `<div class="card"><div class="row"><b>${esc(p.name)}</b><b style="font-size:20px">${totals[i]}</b></div>
+  <div class="bar" style="height:8px;margin:8px 0"><i style="width:${totals[i] / most * 100}%"></i></div>
+  <small>${available(p.id)} free to sell</small>
+  ${rows.map(b => { const state = b.expiry < today() ? 'bad' : b.expiry < soon ? 'warn' : '';
+    return `<div class="row ${state}" style="margin-top:6px;padding:6px 8px;border-radius:8px;font-size:14px"><span><b>${esc(b.place)}</b> · ${esc(b.code)}<br>${nice(b.expiry)}${state === 'bad' ? ' (expired)' : state === 'warn' ? ' (use first)' : ''}</span><b>${b.qty}</b></div>`; }).join('')}</div>`;
 }).join('');
 </script>
 </body>

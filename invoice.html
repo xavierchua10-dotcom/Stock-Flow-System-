@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.json">
 </head>
 <body>
-<a class="back noprint" href="index.html">&larr; Home</a>
+<header id="top"></header>
 <main id="app"></main>
 <script src="data.js"></script>
 
@@ -18,14 +18,16 @@ function draw() {
   const o = order(location.hash.slice(1));
   if (!o || o.status !== 'loaded') {
     const done = db.orders.filter(x => x.status === 'loaded').reverse();
-    $('app').innerHTML = '<h1>Invoices</h1>' + (done.map(x => `<a class="card" href="#${x.no}"><b>${x.no} · ${esc(x.customer)}</b><small>${rm(total(x))} · ${nice(x.loadedOn)}</small></a>`).join('') || '<div class="card">No invoices yet. They appear after checking.</div>');
+    header('Invoices', 'After checking');
+    $('app').innerHTML = (done.map(x => `<a class="card" href="#${x.no}"><b>${x.no} · ${esc(x.customer)}</b><small>${rm(total(x))} · ${nice(x.loadedOn)}</small></a>`).join('') || '<div class="card">No invoices yet. They appear after checking.</div>');
     return;
   }
-  $('app').innerHTML = `<h1>Invoice ${o.no.replace('SO', 'INV')}</h1>
+  header('Invoice', o.no);
+  $('app').innerHTML = `<div class="card" style="padding:18px"><div class="row"><b style="font-size:20px">${o.no.replace('SO', 'INV')}</b><span class="tag">Checked</span></div>
   <p>${esc(o.customer)}<br>${nice(o.loadedOn)} · Salesman: ${esc(o.salesman)}<br>Picked: ${esc(o.picker)} · Checked: ${esc(o.checker)}</p>
   <table><tr><th>Item</th><th class="num">Qty</th><th class="num">Amount</th></tr>
   ${o.checked.map(c => `<tr><td>${esc(product(c.product).name)}<br><small>${esc(c.batch)}</small></td><td class="num">${c.qty}</td><td class="num">${rm(c.qty * c.price)}</td></tr>`).join('')}
-  <tr><th colspan="2">Total</th><th class="num">${rm(total(o))}</th></tr></table>
+  <tr><th colspan="2">Total</th><th class="num">${rm(total(o))}</th></tr></table></div>
   <button class="btn noprint" onclick="print()">Print</button><a class="back noprint" href="#">All invoices</a>`;
 }
 addEventListener('hashchange', draw);

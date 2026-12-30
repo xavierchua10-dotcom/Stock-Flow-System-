@@ -8,12 +8,15 @@
 <link rel="manifest" href="manifest.json">
 </head>
 <body>
-<a class="back noprint" href="index.html">&larr; Home</a>
+<header id="top"></header>
 <main id="app"></main>
 <script src="data.js"></script>
 
 <script>
-$('app').innerHTML = '<h1>History</h1>' + (db.history.map(h => `<div class="card"><b>${esc(h.ref)} · ${esc(h.text)}</b><small>${esc(h.who)} · ${new Date(h.at).toLocaleString('en-GB', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'})}</small></div>`).join('') || '<div class="card">Nothing yet.</div>');
+header('History', 'Who did what, and when');
+const colour = t => t.startsWith('Caught') || t.includes('short by') || t.includes('does not match') ? 'red' : t.startsWith('Checked') ? 'green' : '';
+$('app').innerHTML = db.history.length ? '<div class="card">' + db.history.map(h => `<div class="line"><div class="rail"><span class="dot ${colour(h.text)}"></span></div>
+  <div><b>${esc(h.text)}</b><small>${esc(h.ref)} · ${esc(h.who)} · ${new Date(h.at).toLocaleString('en-GB', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'})}</small></div></div>`).join('') + '</div>' : '<div class="card">Nothing yet.</div>';
 </script>
 </body>
 </html>
