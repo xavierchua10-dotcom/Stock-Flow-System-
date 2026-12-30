@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Test labels · SFS</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 <link rel="manifest" href="manifest.json">
 </head>
 <body>
 <header id="top"></header>
 <main id="app"></main>
-<script src="data.js"></script>
-<script src="qrcode.js"></script>
+<script src="data.js?v=3"></script>
+<script src="qrcode.js?v=3"></script>
 <script>
 header('Test labels', 'Scan these from the Checker page');
 $('app').innerHTML = '<p class="noprint">Open this on a PC or print it, then scan from the Checker page.</p>' + db.batches.map(b => {
