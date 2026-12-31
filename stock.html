@@ -4,20 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stock · SFS</title>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <link rel="manifest" href="manifest.json">
 </head>
 <body>
 <header id="top"></header>
 <main id="app"></main>
-<script src="data.js?v=3"></script>
+<script src="data.js?v=4"></script>
 
 <script>
 const soon = new Date(Date.now() + 90 * 864e5).toLocaleDateString('en-CA');
 header('Stock', 'Total on rack');
 const totals = db.products.map(p => db.batches.filter(b => b.product === p.id).reduce((n, b) => n + b.qty, 0));
 const most = Math.max(1, ...totals);
-$('app').innerHTML = db.products.map((p, i) => {
+function cards() {
+return db.products.map((p, i) => {
   const rows = db.batches.filter(b => b.product === p.id && b.qty > 0).sort((a, b) => a.expiry.localeCompare(b.expiry));
   return `<div class="card"><div class="row"><b>${esc(p.name)}</b><b style="font-size:20px">${totals[i]}</b></div>
   <div class="bar" style="height:8px;margin:8px 0"><i style="width:${totals[i] / most * 100}%"></i></div>
@@ -25,6 +26,16 @@ $('app').innerHTML = db.products.map((p, i) => {
   ${rows.map(b => { const state = b.expiry < today() ? 'bad' : b.expiry < soon ? 'warn' : '';
     return `<div class="row ${state}" style="margin-top:6px;padding:6px 8px;border-radius:8px;font-size:14px"><span><b>${esc(b.place)}</b> · ${esc(b.code)}<br>${nice(b.expiry)}${state === 'bad' ? ' (expired)' : state === 'warn' ? ' (use first)' : ''}</span><b>${b.qty}</b></div>`; }).join('')}</div>`;
 }).join('');
+}
+function table() {
+  return `<div class="card"><table><tr><th>Product</th><th>Batch</th><th>Rack</th><th>Expiry</th><th class="num">Qty</th><th class="num">Free to sell</th></tr>
+  ${db.products.map(p => db.batches.filter(b => b.product === p.id && b.qty > 0).sort((a, b) => a.expiry.localeCompare(b.expiry)).map((b, i) =>
+    `<tr class="${b.expiry < today() ? 'bad' : b.expiry < soon ? 'warn' : ''}"><td><b>${esc(p.name)}</b></td><td>${esc(b.code)}</td><td>${esc(b.place)}</td><td>${nice(b.expiry)}${b.expiry < today() ? ' (expired)' : b.expiry < soon ? ' (use first)' : ''}</td><td class="num">${b.qty}</td><td class="num">${i ? '' : available(p.id)}</td></tr>`).join('')).join('')}</table></div>`;
+}
+const draw = () => $('app').innerHTML = wide.matches ? table() : cards();
+document.body.classList.add('wide');
+wide.addEventListener('change', draw);
+draw();
 </script>
 </body>
 </html>

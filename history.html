@@ -4,19 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>History · SFS</title>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <link rel="manifest" href="manifest.json">
 </head>
 <body>
 <header id="top"></header>
 <main id="app"></main>
-<script src="data.js?v=3"></script>
+<script src="data.js?v=4"></script>
 
 <script>
 header('History', 'Who did what, and when');
 const colour = t => t.startsWith('Caught') || t.includes('short by') || t.includes('does not match') ? 'red' : t.startsWith('Checked') ? 'green' : '';
-$('app').innerHTML = db.history.length ? '<div class="card">' + db.history.map(h => `<div class="line"><div class="rail"><span class="dot ${colour(h.text)}"></span></div>
+const when = h => new Date(h.at).toLocaleString('en-GB', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
+function timeline() {
+  return db.history.length ? '<div class="card">' + db.history.map(h => `<div class="line"><div class="rail"><span class="dot ${colour(h.text)}"></span></div>
   <div><b>${esc(h.text)}</b><small>${esc(h.ref)} · ${esc(h.who)} · ${new Date(h.at).toLocaleString('en-GB', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'})}</small></div></div>`).join('') + '</div>' : '<div class="card">Nothing yet.</div>';
+}
+function table() {
+  return `<div class="card"><table><tr><th>Time</th><th>Order</th><th>Who</th><th>What happened</th></tr>
+  ${db.history.map(h => `<tr class="${colour(h.text) === 'red' ? 'bad' : ''}"><td>${when(h)}</td><td>${esc(h.ref)}</td><td>${esc(h.who)}</td><td>${esc(h.text)}</td></tr>`).join('')}</table></div>`;
+}
+const draw = () => $('app').innerHTML = wide.matches && db.history.length ? table() : timeline();
+document.body.classList.add('wide');
+wide.addEventListener('change', draw);
+draw();
 </script>
 </body>
 </html>

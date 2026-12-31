@@ -86,4 +86,14 @@ function allocate(o) {
   });
 }
 
+// Side menu (only shown on wide screens)
+const PAGES = [['index','Home'],['sales','Sales'],['picker','Picker'],['checker','Checker'],['invoice','Invoices'],['purchasing','Purchasing'],['receiving','Receiving'],['stock','Stock'],['history','History']];
+const here = location.pathname.split('/').pop().replace('.html', '') || 'index';
+const nav = document.createElement('nav');
+nav.id = 'side';
+nav.className = 'noprint';
+nav.innerHTML = '<b>Stock Flow System</b>' + PAGES.map(([f, t]) => `<a href="${f}.html" ${f === here ? 'aria-current="page"' : ''}>${t}</a>`).join('');
+document.body.prepend(nav);
+const wide = matchMedia('(min-width: 1000px)');
+
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
